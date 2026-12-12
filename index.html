@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Naupada-Behera Family Tree (7 Generations)</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.4;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    .container { max-width: 1440px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .panel { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 16px; }
+    .header-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .title { margin: 0; font-size: 18px; font-weight: 600; }
+    .subtitle { margin: 3px 0 0; font-size: 12px; color: #475569; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .search-input {
+      min-width: 170px; padding: 6px 10px; font-size: 12px;
+      border-radius: 8px; border: 1px solid #cbd5e1; background: #f8fafc; outline: none;
+    }
+    .search-input:focus { border-color: #2563eb; }
+    .btn {
+      border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a;
+      font-size: 12px; padding: 5px 10px; border-radius: 8px; cursor: pointer;
+    }
+    .btn:hover { border-color: #2563eb; }
+    .btn.active { border-color: #2563eb; background: #2563eb; color: #ffffff; font-weight: 600; }
+    .header-bottom {
+      margin-top: 12px; padding-top: 10px; border-top: 1px solid #e2e8f0;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px;
+    }
+    .pill-row { display: flex; align-items: center; gap: 6px; overflow-x: auto; white-space: nowrap; }
+    .branch-pill {
+      font-size: 12px; padding: 4px 10px; border-radius: 6px;
+      border: 1px solid #cbd5e1; background: transparent; color: #475569; cursor: pointer;
+    }
+    .branch-pill.active { border-color: #2563eb; background: #2563eb; color: #ffffff; font-weight: 600; }
+    .status-text { color: #475569; }
+    .hidden { display: none !important; }
+
+    .tree-scroll { width: 100%; overflow-x: auto; }
+    .tree-sizer { position: relative; margin: 0 auto; }
+    .tree-canvas { position: relative; width: 1680px; transform-origin: top left; padding-bottom: 8px; }
+    .connector-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .tree-rows { position: relative; z-index: 10; display: flex; flex-direction: column; gap: 30px; }
+    .tree-row { display: flex; align-items: flex-start; gap: 12px; }
+    .tree-row.centered { align-items: center; }
+    .gen-label { width: 60px; flex-shrink: 0; padding-top: 6px; font-size: 12px; font-weight: 600; color: #475569; }
+    .gen-sub { font-weight: 400; }
+    .center-slot { flex: 1; display: flex; justify-content: center; }
+    .center-box { width: 256px; }
+    .grid-12 { flex: 1; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; align-items: start; }
+    .slot { display: flex; justify-content: center; }
+    .slot-inner-wide { width: 232px; }
+    .slot-inner-med { width: 210px; }
+    .slot-inner-full { width: 100%; }
+
+    .node-card {
+      width: 100%; text-align: left; border-radius: 8px;
+      background: #f8fafc; border: 1px solid #cbd5e1; padding: 8px 9px; cursor: pointer;
+      transition: opacity 0.18s ease, border-color 0.18s ease;
+    }
+    .node-card:hover { border-color: #2563eb; }
+    .node-card.is-dimmed { opacity: 0.25; }
+    .node-card.is-focus { border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb; }
+    .node-name { font-size: 12px; font-weight: 600; color: #0f172a; line-height: 1.35; }
+    .node-spouse { margin-top: 2px; font-size: 12px; color: #475569; line-height: 1.35; }
+    .node-spouse.missing { color: #94a3b8; font-style: italic; }
+    .nick-badge {
+      display: inline-block; margin-left: 4px; padding: 0 4px; border-radius: 4px;
+      background: #ffffff; border: 1px solid #cbd5e1; color: #475569; font-size: 12px; font-weight: 400;
+    }
+
+    .conn-path { fill: none; stroke: #cbd5e1; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    .conn-path.is-dimmed { opacity: 0.2; }
+    .conn-path.is-active { stroke: #2563eb; stroke-width: 2.25; opacity: 1; }
+
+    .outline-wrap { display: flex; flex-direction: column; gap: 12px; }
+    .outline-title { font-size: 12px; font-weight: 600; text-transform: uppercase; color: #475569; margin-bottom: 8px; }
+    .outline-early-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .outline-branch-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+    .outline-branch-parent { width: 100%; max-width: 280px; }
+    .outline-sons-grid { padding-left: 14px; border-left: 2px solid #e2e8f0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .outline-kids { margin-top: 8px; padding-left: 12px; border-left: 2px solid #cbd5e1; display: flex; flex-direction: column; gap: 8px; }
+
+    @media print {
+      body { padding: 0; background: #ffffff; }
+      .controls, .header-bottom { display: none !important; }
+      .panel { border: none; padding: 8px 0; }
+      .tree-scroll { overflow: visible; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="panel">
+      <div class="header-top">
+        <div>
+          <h1 class="title">Naupada / Behera Family Tree</h1>
+          <p class="subtitle">7 generations · 26 family units · 4 forefather branches · Generation-6 sons side by side</p>
+        </div>
+        <div class="controls">
+          <input id="searchInput" class="search-input" type="search" placeholder="Search name or nickname..." />
+          <button id="viewTreeBtn" class="btn active" type="button">Tree</button>
+          <button id="viewListBtn" class="btn" type="button">Outline</button>
+          <button id="fitBtn" class="btn" type="button">Fit</button>
+          <button id="printBtn" class="btn" type="button">Print</button>
+          <button id="resetBtn" class="btn hidden" type="button">Reset</button>
+        </div>
+      </div>
+      <div class="header-bottom">
+        <div class="pill-row">
+          <button type="button" data-branch="all" class="branch-pill active">All branches</button>
+          <button type="button" data-branch="f1" class="branch-pill">Jagannath</button>
+          <button type="button" data-branch="f2" class="branch-pill">Krishna</button>
+          <button type="button" data-branch="f3" class="branch-pill">Gopinath</button>
+          <button type="button" data-branch="f4" class="branch-pill">Tarani</button>
+        </div>
+        <span id="statusText" class="status-text">Click any card to trace lineage</span>
+      </div>
+    </header>
+
+    <section id="treePanel" class="panel">
+      <div id="treeScroll" class="tree-scroll">
+        <div id="treeSizer" class="tree-sizer">
+          <div id="treeCanvas" class="tree-canvas">
+            <svg id="connectorSvg" class="connector-svg" aria-hidden="true"></svg>
+            <div id="treeRows" class="tree-rows"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="outlinePanel" class="outline-wrap hidden"></section>
+  </div>
+
+  <script>
+    const NODES = [
+      { id: 'g1', gen: 1, parent: null, name: 'Tankia Behera', nick: '', spouse: 'Champa Behera', spouseNick: '', accent: '#2563eb' },
+      { id: 'g2', gen: 2, parent: 'g1', name: 'Rama Behera', nick: '', spouse: ' Janaki Behera', spouseNick: '', accent: '#0d9488' },
+      { id: 'g3', gen: 3, parent: 'g2', name: 'Khaga Behera', nick: '', spouse: 'Tulasi Behera', spouseNick: '', accent: '#7c3aed' },
+
+      { id: 'f1', gen: 4, parent: 'g3', span: 5, name: 'Jagannath Behera', nick: '', spouse: 'Suryakantam Behera', spouseNick: '', accent: '#d97706' },
+      { id: 'f2', gen: 4, parent: 'g3', span: 2, name: 'Krishna Behera', nick: '', spouse: 'Netro Behera', spouseNick: '', accent: '#d97706' },
+      { id: 'f3', gen: 4, parent: 'g3', span: 2, name: 'Gopinath Behera', nick: '', spouse: 'Kautiki Behera', spouseNick: '', accent: '#d97706' },
+      { id: 'f4', gen: 4, parent: 'g3', span: 3, name: 'Tarani Behera', nick: '', spouse: 'Patama Behera', spouseNick: '', accent: '#d97706' },
+
+      { id: 's1', gen: 5, parent: 'f1', span: 2, name: 'Delhi Behera', nick: '', spouse: 'Lalita Behera', spouseNick: '', accent: '#db2777' },
+      { id: 's2', gen: 5, parent: 'f1', span: 1, name: 'Ramana Behera', nick: '', spouse: 'Sarada Behera', spouseNick: '', accent: '#db2777' },
+      { id: 's3', gen: 5, parent: 'f1', span: 2, name: 'Kanaka Raju Behera', nick: '', spouse: 'Janaki Behera', spouseNick: '', accent: '#db2777' },
+      { id: 's4', gen: 5, parent: 'f2', span: 2, name: 'Narasinga Rao Behera', nick: '', spouse: 'Chaya Behera', spouseNick: '', accent: '#db2777' },
+      { id: 's5', gen: 5, parent: 'f3', span: 2, name: 'Ganapathi Behera', nick: '', spouse: 'Raju Behera', spouseNick: '', accent: '#db2777' },
+      { id: 's6', gen: 5, parent: 'f4', span: 3, name: 'Trinath Behera', nick: '', spouse: 'Sashi Behera', spouseNick: '', accent: '#db2777' },
+
+      { id: 'c1', gen: 6, parent: 's1', col: 1, name: 'Prabin Behera', nick: 'Babu', spouse: 'Mani Behera', spouseNick: '', accent: '#059669' },
+      { id: 'c2', gen: 6, parent: 's1', col: 2, name: 'Durga Prasad Behera', nick: 'Goundhu', spouse: 'Kalpana Behera', spouseNick: 'Dolly', accent: '#059669' },
+      { id: 'c3', gen: 6, parent: 's2', col: 3, name: 'Ravi Shankar Behera', nick: 'RI', spouse: 'Shivani Behera', spouseNick: '', accent: '#059669' },
+      { id: 'c4', gen: 6, parent: 's3', col: 4, name: 'Srinivasu Behera', nick: 'Srinu', spouse: 'Mamatha Behera', spouseNick: '', accent: '#059669' },
+      { id: 'c5', gen: 6, parent: 's3', col: 5, name: 'Sunil Behera', nick: '', spouse: '', spouseNick: '', accent: '#059669' },
+      { id: 'c6', gen: 6, parent: 's4', col: 6, name: 'Mohan Behera', nick: 'Tukku', spouse: 'Diptimayi Behera', spouseNick: 'Lily', accent: '#059669' },
+      { id: 'c7', gen: 6, parent: 's4', col: 7, name: 'Santosh Behera', nick: 'Tullu', spouse: 'Janaki', spouseNick: 'Jyoshna', accent: '#059669' },
+      { id: 'c8', gen: 6, parent: 's5', col: 8, name: 'Srinivas Behera', nick: 'srinu', spouse: '', spouseNick: '', accent: '#059669' },
+      { id: 'c9', gen: 6, parent: 's5', col: 9, name: 'Ravi Kumar Behera', nick: 'Ravi', spouse: '', spouseNick: '', accent: '#059669' },
+      { id: 'c10', gen: 6, parent: 's6', col: 10, name: 'Raja Behera', nick: 'Raja', spouse: 'Manga Behera', spouseNick: '', accent: '#059669' },
+      { id: 'c11', gen: 6, parent: 's6', col: 11, name: 'Ganesh Behera', nick: 'Chanti', spouse: 'Ramya Behera', spouseNick: '', accent: '#059669' },
+      { id: 'c12', gen: 6, parent: 's6', col: 12, name: 'Raghu Behera', nick: '', spouse: '', spouseNick: '', accent: '#059669' },
+
+      { id: 'd1', gen: 7, parent: 'c1', col: 1, name: 'Nikil Behera', nick: 'Shivaram', spouse: '', spouseNick: '', accent: '#0284c7' }
+    ];
+
+    const byId = Object.fromEntries(NODES.map((n) => [n.id, n]));
+    const childrenOf = {};
+    NODES.forEach((n) => { if (n.parent) (childrenOf[n.parent] ||= []).push(n); });
+
+    const getAncestors = (id) => {
+      const s = new Set(); let cur = byId[id];
+      while (cur) { s.add(cur.id); cur = cur.parent ? byId[cur.parent] : null; }
+      return s;
+    };
+
+    const getDescendants = (id) => {
+      const s = new Set([id]), q = [id];
+      while (q.length) {
+        const cur = q.shift();
+        (childrenOf[cur] || []).forEach((c) => { s.add(c.id); q.push(c.id); });
+      }
+      return s;
+    };
+
+    const lineagePathText = (id) => {
+      const chain = []; let cur = byId[id];
+      while (cur) {
+        chain.push(cur.name + (cur.nick ? ` [${cur.nick}]` : ''));
+        cur = cur.parent ? byId[cur.parent] : null;
+      }
+      return `Gen ${byId[id].gen} · ${chain.join(' ← ')}`;
+    };
+
+    const createCardHTML = (n) => {
+      const nb = n.nick ? `<span class="nick-badge">${n.nick}</span>` : '';
+      const snb = n.spouseNick ? `<span class="nick-badge">${n.spouseNick}</span>` : '';
+      const sp = n.spouse
+        ? `<div class="node-spouse">&amp; ${n.spouse}${snb}</div>`
+        : (n.gen === 7 ? '' : `<div class="node-spouse missing">Spouse not listed</div>`);
+      return `<button type="button" data-node-id="${n.id}" class="node-card" style="border-top: 3px solid ${n.accent};"><div class="node-name">${n.name}${nb}</div>${sp}</button>`;
+    };
+
+    const treeRows = document.getElementById('treeRows');
+    const outlinePanel = document.getElementById('outlinePanel');
+    const connectorSvg = document.getElementById('connectorSvg');
+    const treeScroll = document.getElementById('treeScroll');
+    const treeSizer = document.getElementById('treeSizer');
+    const treeCanvas = document.getElementById('treeCanvas');
+    const statusText = document.getElementById('statusText');
+    const resetBtn = document.getElementById('resetBtn');
+    const searchInput = document.getElementById('searchInput');
+    const branchPills = Array.from(document.querySelectorAll('.branch-pill'));
+    const treePanel = document.getElementById('treePanel');
+    const viewTreeBtn = document.getElementById('viewTreeBtn');
+    const viewListBtn = document.getElementById('viewListBtn');
+    const fitBtn = document.getElementById('fitBtn');
+    const printBtn = document.getElementById('printBtn');
+
+    let selectedId = null, currentActiveSet = null, currentFocusSet = null, fitMode = false;
+
+    function renderTreeLayout() {
+      const centerRow = (n, label) => `<div class="tree-row centered"><div class="gen-label">${label}</div><div class="center-slot"><div class="center-box">${createCardHTML(n)}</div></div></div>`;
+      const slotCls = (span) => span >= 4 ? 'slot-inner-wide' : span >= 2 ? 'slot-inner-med' : 'slot-inner-full';
+      const gen4Row = `<div class="tree-row"><div class="gen-label">GEN 4<div class="gen-sub">Forefathers</div></div><div class="grid-12">${['f1', 'f2', 'f3', 'f4'].map((id) => {
+        const f = byId[id];
+        return `<div class="slot" style="grid-column: span ${f.span};"><div class="${slotCls(f.span)}">${createCardHTML(f)}</div></div>`;
+      }).join('')}</div></div>`;
+      const gen5Row = `<div class="tree-row"><div class="gen-label">GEN 5<div class="gen-sub">Fathers</div></div><div class="grid-12">${['s1', 's2', 's3', 's4', 's5', 's6'].map((id) => {
+        const s = byId[id];
+        return `<div class="slot" style="grid-column: span ${s.span};"><div class="${slotCls(s.span)}">${createCardHTML(s)}</div></div>`;
+      }).join('')}</div></div>`;
+      const colRow = (gen, label, sub) => `<div class="tree-row"><div class="gen-label">${label}<div class="gen-sub">${sub}</div></div><div class="grid-12">${NODES.filter((n) => n.gen === gen).map((n) => `<div class="slot" style="grid-column: ${n.col} / span 1;"><div class="slot-inner-full">${createCardHTML(n)}</div></div>`).join('')}</div></div>`;
+      treeRows.innerHTML = [centerRow(byId.g1, 'GEN 1'), centerRow(byId.g2, 'GEN 2'), centerRow(byId.g3, 'GEN 3'), gen4Row, gen5Row, colRow(6, 'GEN 6', 'Sons'), colRow(7, 'GEN 7', 'Desc.')].join('');
+    }
+
+    function renderOutlineKids(pid) {
+      const kids = childrenOf[pid] || [];
+      return kids.length ? `<div class="outline-kids">${kids.map((k) => `<div>${createCardHTML(k)}${renderOutlineKids(k.id)}</div>`).join('')}</div>` : '';
+    }
+
+    function renderOutlineLayout() {
+      const early = `<div class="panel"><div class="outline-title">Early Generations (Gen 1–3)</div><div class="outline-early-grid">${['g1', 'g2', 'g3'].map((id) => createCardHTML(byId[id])).join('')}</div></div>`;
+      const branches = ['f1', 'f2', 'f3', 'f4'].map((fid) => {
+        const f = byId[fid], sons = childrenOf[fid] || [];
+        const allDesc = Array.from(getDescendants(fid)).map((id) => byId[id]);
+        const g6 = allDesc.filter((n) => n.gen === 6).length, g7 = allDesc.filter((n) => n.gen === 7).length;
+        const summary = g7 ? `${sons.length} Gen-5 · ${g6} Gen-6 · ${g7} Gen-7` : `${sons.length} Gen-5 ${sons.length === 1 ? 'son' : 'sons'} · ${g6} Gen-6 sons`;
+        return `<div class="panel"><div class="outline-branch-head"><div class="outline-branch-parent">${createCardHTML(f)}</div><span class="status-text">${summary}</span></div><div class="outline-sons-grid">${sons.map((s) => `<div>${createCardHTML(s)}${renderOutlineKids(s.id)}</div>`).join('')}</div></div>`;
+      }).join('');
+      outlinePanel.innerHTML = early + branches;
+    }
+
+    function updateTreeScaleAndConnectors() {
+      if (treePanel.classList.contains('hidden')) return;
+      const bw = treeCanvas.offsetWidth || 1680, bh = treeCanvas.offsetHeight || 600, aw = treeScroll.clientWidth || bw;
+      const sc = fitMode ? Math.min(1, aw / bw) : 1;
+      treeCanvas.style.transform = `scale(${sc})`;
+      treeSizer.style.width = `${Math.round(bw * sc)}px`;
+      treeSizer.style.height = `${Math.round(bh * sc)}px`;
+
+      const cr = treeCanvas.getBoundingClientRect();
+      connectorSvg.setAttribute('viewBox', `0 0 ${bw} ${bh}`);
+      connectorSvg.setAttribute('width', bw);
+      connectorSvg.setAttribute('height', bh);
+
+      const box = (id) => {
+        const el = treeRows.querySelector(`[data-node-id="${id}"]`);
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { top: (r.top - cr.top) / sc, bottom: (r.bottom - cr.top) / sc, cx: ((r.left + r.right) / 2 - cr.left) / sc };
+      };
+      const paths = [], add = (f, t, d) => paths.push(`<path class="conn-path" data-from="${f}" data-to="${t}" d="${d}" />`);
+      const connectRow = (pids) => {
+        const boxes = pids.map(box).filter(Boolean);
+        if (!boxes.length) return;
+        const busY = Math.max(...boxes.map((b) => b.bottom)) + 15;
+        pids.forEach((pid) => {
+          const pb = box(pid);
+          if (!pb) return;
+          (childrenOf[pid] || []).forEach((ch) => {
+            const cb = box(ch.id);
+            if (cb) add(pid, ch.id, `M ${pb.cx} ${pb.bottom} L ${pb.cx} ${busY} L ${cb.cx} ${busY} L ${cb.cx} ${cb.top}`);
+          });
+        });
+      };
+
+      connectRow(['g1']);
+      connectRow(['g2']);
+      connectRow(['g3']);
+      connectRow(['f1', 'f2', 'f3', 'f4']);
+      connectRow(['s1', 's2', 's3', 's4', 's5', 's6']);
+      connectRow(NODES.filter((n) => n.gen === 6).map((n) => n.id));
+
+      connectorSvg.innerHTML = paths.join('');
+      applyHighlightState();
+    }
+
+    function applyHighlightState() {
+      document.querySelectorAll('.node-card').forEach((card) => {
+        const id = card.dataset.nodeId;
+        if (!currentActiveSet) card.classList.remove('is-dimmed', 'is-focus');
+        else { card.classList.toggle('is-dimmed', !currentActiveSet.has(id)); card.classList.toggle('is-focus', currentFocusSet ? currentFocusSet.has(id) : false); }
+      });
+      document.querySelectorAll('.conn-path').forEach((p) => {
+        if (!currentActiveSet) p.classList.remove('is-dimmed', 'is-active');
+        else { const a = currentActiveSet.has(p.dataset.from) && currentActiveSet.has(p.dataset.to); p.classList.toggle('is-dimmed', !a); p.classList.toggle('is-active', a); }
+      });
+    }
+
+    function resetSelection() {
+      selectedId = null; currentActiveSet = null; currentFocusSet = null; searchInput.value = '';
+      branchPills.forEach((p) => p.classList.toggle('active', p.dataset.branch === 'all'));
+      statusText.textContent = 'Click any card to trace lineage';
+      resetBtn.classList.add('hidden');
+      applyHighlightState();
+    }
+
+    function selectNode(id) {
+      if (selectedId === id) { resetSelection(); return; }
+      selectedId = id; searchInput.value = '';
+      currentActiveSet = new Set([...getAncestors(id), ...getDescendants(id)]);
+      currentFocusSet = new Set([id]);
+      branchPills.forEach((p) => p.classList.toggle('active', p.dataset.branch === (['f1', 'f2', 'f3', 'f4'].includes(id) ? id : 'none')));
+      statusText.textContent = lineagePathText(id);
+      resetBtn.classList.remove('hidden');
+      applyHighlightState();
+    }
+
+    function setViewMode(mode) {
+      const isTree = mode === 'tree';
+      treePanel.classList.toggle('hidden', !isTree);
+      outlinePanel.classList.toggle('hidden', isTree);
+      viewTreeBtn.classList.toggle('active', isTree);
+      viewListBtn.classList.toggle('active', !isTree);
+      fitBtn.classList.toggle('hidden', !isTree);
+      if (isTree) requestAnimationFrame(updateTreeScaleAndConnectors);
+    }
+
+    renderTreeLayout();
+    renderOutlineLayout();
+    requestAnimationFrame(updateTreeScaleAndConnectors);
+
+    document.addEventListener('click', (e) => { const c = e.target.closest('.node-card'); if (c) selectNode(c.dataset.nodeId); });
+    branchPills.forEach((p) => p.addEventListener('click', () => p.dataset.branch === 'all' ? resetSelection() : selectNode(p.dataset.branch)));
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) { resetSelection(); return; }
+      selectedId = null;
+      branchPills.forEach((p) => p.classList.remove('active'));
+      const hits = new Set(), paths = new Set();
+      NODES.forEach((n) => {
+        if (`${n.name} ${n.nick} ${n.spouse} ${n.spouseNick}`.toLowerCase().includes(q)) {
+          hits.add(n.id); getAncestors(n.id).forEach((a) => paths.add(a));
+        }
+      });
+      currentActiveSet = hits.size ? paths : new Set(); currentFocusSet = hits;
+      statusText.textContent = `${hits.size} matching ${hits.size === 1 ? 'unit' : 'units'}`;
+      resetBtn.classList.remove('hidden');
+      applyHighlightState();
+    });
+    resetBtn.addEventListener('click', resetSelection);
+    viewTreeBtn.addEventListener('click', () => setViewMode('tree'));
+    viewListBtn.addEventListener('click', () => setViewMode('list'));
+    fitBtn.addEventListener('click', () => { fitMode = !fitMode; fitBtn.classList.toggle('active', fitMode); requestAnimationFrame(updateTreeScaleAndConnectors); });
+    printBtn.addEventListener('click', () => window.print());
+    new ResizeObserver(() => requestAnimationFrame(updateTreeScaleAndConnectors)).observe(treeScroll);
+  </script>
+</body>
+</html>
