@@ -43,6 +43,10 @@
       border: 1px solid #cbd5e1; background: transparent; color: #475569; cursor: pointer;
     }
     .branch-pill.active { border-color: #2563eb; background: #2563eb; color: #ffffff; font-weight: 600; }
+    .branch-pill[data-branch="f1"].active { border-color: #d97706; background: #f59e0b; color: #2b1800; }
+    .branch-pill[data-branch="f2"].active { border-color: #7c3aed; background: #8b5cf6; color: #ffffff; }
+    .branch-pill[data-branch="f3"].active { border-color: #0f766e; background: #0d9488; color: #ffffff; }
+    .branch-pill[data-branch="f4"].active { border-color: #db2777; background: #ec4899; color: #ffffff; }
     .status-text { color: #475569; }
     .hidden { display: none !important; }
 
@@ -50,27 +54,31 @@
     .tree-sizer { position: relative; margin: 0 auto; }
     .tree-canvas { position: relative; width: 1680px; transform-origin: top left; padding-bottom: 8px; }
     .connector-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-    .tree-rows { position: relative; z-index: 10; display: flex; flex-direction: column; gap: 30px; }
-    .tree-row { display: flex; align-items: flex-start; gap: 12px; }
+    .tree-rows { position: relative; z-index: 10; display: flex; flex-direction: column; gap: 16px; }
+    .tree-row { display: flex; align-items: flex-start; gap: 8px; }
     .tree-row.centered { align-items: center; }
     .gen-label { width: 60px; flex-shrink: 0; padding-top: 6px; font-size: 12px; font-weight: 600; color: #475569; }
     .gen-sub { font-weight: 400; }
     .center-slot { flex: 1; display: flex; justify-content: center; }
     .center-box { width: 256px; }
-    .grid-12 { flex: 1; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; align-items: start; }
-    .slot { display: flex; justify-content: center; }
-    .slot-inner-wide { width: 232px; }
-    .slot-inner-med { width: 210px; }
-    .slot-inner-full { width: 100%; }
+    .grid-12 { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 5px; row-gap: 8px; align-items: start; }
+    .slot { display: flex; justify-content: stretch; min-width: 0; }
+    .slot-inner-wide, .slot-inner-med, .slot-inner-full { width: 100%; min-width: 0; }
 
     .node-card {
-      width: 100%; text-align: left; border-radius: 8px;
-      background: #f8fafc; border: 1px solid #cbd5e1; padding: 8px 9px; cursor: pointer;
-      transition: opacity 0.18s ease, border-color 0.18s ease;
+      width: 100%; min-width: 0; min-height: 54px; text-align: left; border-radius: 7px;
+      background: var(--branch-bg, #f8fafc); border: 1px solid var(--branch-color, #cbd5e1);
+      border-top: 3px solid var(--branch-color, #cbd5e1); padding: 7px 8px; cursor: pointer;
+      transition: opacity 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
     }
-    .node-card:hover { border-color: #2563eb; }
+    .node-card:hover { border-color: var(--branch-color, #2563eb); box-shadow: 0 2px 8px rgba(15,23,42,.10); }
+    .node-card[data-branch="f1"] { --branch-color: #f59e0b; --branch-bg: #fff7e8; }
+    .node-card[data-branch="f2"] { --branch-color: #8b5cf6; --branch-bg: #f5f0ff; }
+    .node-card[data-branch="f3"] { --branch-color: #0d9488; --branch-bg: #eafaf8; }
+    .node-card[data-branch="f4"] { --branch-color: #ec4899; --branch-bg: #fff0f6; }
+    .node-card[data-branch="early"] { --branch-color: #64748b; --branch-bg: #f8fafc; }
     .node-card.is-dimmed { opacity: 0.25; }
-    .node-card.is-focus { border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb; }
+    .node-card.is-focus { border-color: var(--branch-color, #2563eb); box-shadow: 0 0 0 2px var(--branch-color, #2563eb); }
     .node-name { font-size: 12px; font-weight: 600; color: #0f172a; line-height: 1.35; }
     .node-spouse { margin-top: 2px; font-size: 12px; color: #475569; line-height: 1.35; }
     .node-spouse.missing { color: #94a3b8; font-style: italic; }
@@ -91,6 +99,14 @@
     .outline-sons-grid { padding-left: 14px; border-left: 2px solid #e2e8f0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
     .outline-kids { margin-top: 8px; padding-left: 12px; border-left: 2px solid #cbd5e1; display: flex; flex-direction: column; gap: 8px; }
 
+    @media (max-width: 900px) {
+      body { padding: 8px; }
+      .panel { padding: 12px; }
+      .tree-canvas { width: 1500px; }
+      .tree-rows { gap: 13px; }
+      .node-card { padding: 6px; }
+      .node-name, .node-spouse { font-size: 11px; }
+    }
     @media print {
       body { padding: 0; background: #ffffff; }
       .controls, .header-bottom { display: none !important; }
@@ -195,6 +211,22 @@
       return s;
     };
 
+    const BRANCH_COLORS = {
+      f1: { color: '#f59e0b', background: '#fff7e8' },
+      f2: { color: '#8b5cf6', background: '#f5f0ff' },
+      f3: { color: '#0d9488', background: '#eafaf8' },
+      f4: { color: '#ec4899', background: '#fff0f6' }
+    };
+
+    function getBranchId(id) {
+      let cur = byId[id];
+      while (cur) {
+        if (['f1', 'f2', 'f3', 'f4'].includes(cur.id)) return cur.id;
+        cur = cur.parent ? byId[cur.parent] : null;
+      }
+      return 'early';
+    }
+
     const lineagePathText = (id) => {
       const chain = []; let cur = byId[id];
       while (cur) {
@@ -210,7 +242,8 @@
       const sp = n.spouse
         ? `<div class="node-spouse">&amp; ${n.spouse}${snb}</div>`
         : (n.gen === 7 ? '' : `<div class="node-spouse missing">Spouse not listed</div>`);
-      return `<button type="button" data-node-id="${n.id}" class="node-card" style="border-top: 3px solid ${n.accent};"><div class="node-name">${n.name}${nb}</div>${sp}</button>`;
+      const branchId = getBranchId(n.id);
+      return `<button type="button" data-node-id="${n.id}" data-branch="${branchId}" class="node-card"><div class="node-name">${n.name}${nb}</div>${sp}</button>`;
     };
 
     const treeRows = document.getElementById('treeRows');
@@ -333,7 +366,8 @@
       selectedId = id; searchInput.value = '';
       currentActiveSet = new Set([...getAncestors(id), ...getDescendants(id)]);
       currentFocusSet = new Set([id]);
-      branchPills.forEach((p) => p.classList.toggle('active', p.dataset.branch === (['f1', 'f2', 'f3', 'f4'].includes(id) ? id : 'none')));
+      const branchId = getBranchId(id);
+      branchPills.forEach((p) => p.classList.toggle('active', p.dataset.branch === branchId));
       statusText.textContent = lineagePathText(id);
       resetBtn.classList.remove('hidden');
       applyHighlightState();
